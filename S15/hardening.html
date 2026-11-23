@@ -1,328 +1,339 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<title>HARDENING // AR Security Simulator</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HARDENING // Simulador AR de reducción de superficie de ataque</title>
 <style>
-  * { box-sizing: border-box; }
-  body {
-    background: #000000;
-    font-family: Arial, "Helvetica Neue", sans-serif;
-    color: #c8faff;
-    margin: 0;
-    padding: 30px 20px;
-    min-height: 100vh;
-  }
-  .hud-frame {
-    max-width: 980px;
-    margin: 0 auto;
-    border: 1px solid #00f7ff;
-    border-radius: 10px;
-    padding: 24px;
-    background: radial-gradient(circle at 50% 0%, rgba(0,247,255,0.06), rgba(0,0,0,0.95) 70%);
-    box-shadow: 0 0 25px rgba(0,247,255,0.35), inset 0 0 40px rgba(0,247,255,0.08);
-  }
-  h1 {
-    text-align: center;
-    font-size: 28px;
-    letter-spacing: 4px;
-    margin: 0 0 4px;
-    color: #00f7ff;
-    text-shadow: 0 0 8px #00f7ff, 0 0 20px #00f7ff, 0 0 40px rgba(0,247,255,0.6);
-  }
-  .subtitle {
-    text-align: center;
-    color: #7df9ff;
-    font-size: 13px;
-    letter-spacing: 2px;
-    margin-bottom: 22px;
-    text-shadow: 0 0 6px rgba(125,249,255,0.7);
-  }
-  .scanline {
-    height: 2px;
-    background: linear-gradient(90deg, transparent, #00f7ff, transparent);
-    margin: 0 0 24px;
-    box-shadow: 0 0 10px #00f7ff;
-    animation: scan 3s linear infinite;
-  }
-  @keyframes scan { 0%{opacity:.3} 50%{opacity:1} 100%{opacity:.3} }
-
-  .status-panel {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .status-box {
-    border: 1px solid #ff2bd6;
-    border-radius: 6px;
-    padding: 10px 18px;
-    text-align: center;
-    flex: 1;
-    min-width: 140px;
-    box-shadow: 0 0 12px rgba(255,43,214,0.35), inset 0 0 10px rgba(255,43,214,0.1);
-  }
-  .status-box.safe {
-    border-color: #39ff14;
-    box-shadow: 0 0 12px rgba(57,255,20,0.4), inset 0 0 10px rgba(57,255,20,0.12);
-  }
-  .status-box .label { font-size: 11px; letter-spacing: 1.5px; color: #ff7be0; }
-  .status-box.safe .label { color: #8cff8c; }
-  .status-box .value {
-    font-size: 26px;
-    font-weight: bold;
-    color: #ff2bd6;
-    text-shadow: 0 0 10px #ff2bd6;
-    margin-top: 4px;
-  }
-  .status-box.safe .value {
-    color: #39ff14;
-    text-shadow: 0 0 10px #39ff14;
-  }
-
-  .toggle-btn {
-    display: block;
-    margin: 0 auto 26px;
-    background: transparent;
-    border: 2px solid #00f7ff;
-    color: #00f7ff;
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-    letter-spacing: 2px;
-    padding: 12px 28px;
-    border-radius: 6px;
-    cursor: pointer;
-    text-shadow: 0 0 6px #00f7ff;
-    box-shadow: 0 0 15px rgba(0,247,255,0.4);
-    transition: all .25s ease;
-  }
-  .toggle-btn:hover {
-    background: rgba(0,247,255,0.12);
-    box-shadow: 0 0 25px rgba(0,247,255,0.8);
-  }
-
-  .layer-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
-  }
-  .layer-card {
-    border: 1px solid #444;
-    border-radius: 8px;
-    padding: 16px;
-    cursor: pointer;
-    background: rgba(255,255,255,0.02);
-    transition: all .3s ease;
-    position: relative;
-    overflow: hidden;
-  }
-  .layer-card.vulnerable {
-    border-color: #ff2bd6;
-    box-shadow: 0 0 14px rgba(255,43,214,0.4), inset 0 0 14px rgba(255,43,214,0.08);
-  }
-  .layer-card.hardened {
-    border-color: #39ff14;
-    box-shadow: 0 0 14px rgba(57,255,20,0.45), inset 0 0 14px rgba(57,255,20,0.08);
-  }
-  .layer-card:hover { transform: translateY(-2px); }
-
-  .layer-title {
-    font-size: 15px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    margin-bottom: 4px;
-  }
-  .layer-card.vulnerable .layer-title { color: #ff5fe3; text-shadow: 0 0 6px #ff2bd6; }
-  .layer-card.hardened .layer-title { color: #5cff5c; text-shadow: 0 0 6px #39ff14; }
-
-  .layer-status {
-    font-size: 11px;
-    letter-spacing: 1px;
-    margin-bottom: 10px;
-  }
-  .layer-card.vulnerable .layer-status { color: #ff9be8; }
-  .layer-card.hardened .layer-status { color: #9bffa0; }
-
-  .layer-detail {
-    font-size: 12px;
-    line-height: 1.5;
-    color: #b0d8dc;
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height .35s ease;
-  }
-  .layer-card.open .layer-detail {
-    max-height: 220px;
-    margin-top: 8px;
-    border-top: 1px solid rgba(255,255,255,0.15);
-    padding-top: 8px;
-  }
-  .layer-detail strong { color: #00f7ff; }
-
-  .corner {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border: 2px solid currentColor;
-  }
-  .layer-card.vulnerable .corner { color: #ff2bd6; }
-  .layer-card.hardened .corner { color: #39ff14; }
-  .layer-card .corner.tl { top: -1px; left: -1px; border-right: none; border-bottom: none; }
-  .layer-card .corner.tr { top: -1px; right: -1px; border-left: none; border-bottom: none; }
-  .layer-card .corner.bl { bottom: -1px; left: -1px; border-right: none; border-top: none; }
-  .layer-card .corner.br { bottom: -1px; right: -1px; border-left: none; border-top: none; }
-
-  footer {
-    text-align: center;
-    margin-top: 26px;
-    font-size: 10px;
-    letter-spacing: 2px;
-    color: #4dd9e0;
-    opacity: .7;
-  }
+:root{
+  --bg:#060b17; --panel:rgba(12,22,43,.78); --line:rgba(120,170,255,.22);
+  --cyan:#22d3ee; --green:#19e6a1; --red:#ff5470; --amber:#ffb020;
+  --text:#e6f0ff; --muted:#8fa5c6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+body{min-height:100vh;background:
+  radial-gradient(1200px 600px at 75% -10%,rgba(34,211,238,.10),transparent 60%),
+  radial-gradient(900px 500px at 0% 100%,rgba(25,230,161,.07),transparent 60%),var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 20px 28px}
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(34px,6vw,58px);letter-spacing:.18em;line-height:1;font-weight:700}
+h1 span{color:var(--cyan)}
+.sub{margin:8px 0 0;color:var(--muted);font-size:13px;letter-spacing:.2em}
+.tools{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:700 12px Arial,sans-serif;letter-spacing:.08em;color:var(--text);background:rgba(34,211,238,.08);
+  border:1px solid rgba(34,211,238,.5);border-radius:8px;padding:11px 15px;cursor:pointer;transition:.2s}
+.btn:hover,.btn:focus-visible{background:rgba(34,211,238,.2);outline:none;box-shadow:0 0 18px rgba(34,211,238,.35)}
+.btn.primary{background:linear-gradient(135deg,rgba(25,230,161,.25),rgba(34,211,238,.25));border-color:var(--green)}
+.btn[aria-pressed="true"]{background:rgba(255,176,32,.2);border-color:var(--amber)}
+.intro{margin:16px 0 0;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+  color:#c9d8f0;font-size:14px;line-height:1.55}
+.intro b{color:var(--cyan)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi small{display:block;color:var(--muted);font-size:11px;letter-spacing:.16em}
+.kpi strong{display:block;font-size:34px;margin-top:6px;transition:color .3s}
+.bar{height:6px;background:rgba(255,255,255,.08);border-radius:4px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));
+  background-size:300% 100%;transition:width .6s ease,background-position .6s ease}
+main{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.stage{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;min-height:540px;
+  background:linear-gradient(rgba(34,211,238,.05) 1px,transparent 1px) 0 0/34px 34px,
+  linear-gradient(90deg,rgba(34,211,238,.05) 1px,transparent 1px) 0 0/34px 34px,rgba(6,12,26,.9)}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;opacity:.9}
+.stage.ar video{display:block}
+.stage.ar{background:#000}
+.stage.ar::before{content:"";position:absolute;inset:0;background:rgba(3,10,24,.35);z-index:1}
+.hud{position:absolute;z-index:3;font-size:10px;letter-spacing:.14em;color:var(--cyan);opacity:.85;pointer-events:none}
+.hud.tl{top:12px;left:16px}.hud.tr{top:12px;right:16px;text-align:right}
+.hud.bl{bottom:12px;left:16px}.hud.br{bottom:12px;right:16px;text-align:right}
+.corner{position:absolute;width:26px;height:26px;border:2px solid var(--cyan);z-index:3;opacity:.8;pointer-events:none}
+.corner.a{top:8px;left:8px;border-right:0;border-bottom:0}.corner.b{top:8px;right:8px;border-left:0;border-bottom:0}
+.corner.c{bottom:8px;left:8px;border-right:0;border-top:0}.corner.d{bottom:8px;right:8px;border-left:0;border-top:0}
+.scan{position:absolute;left:0;right:0;height:90px;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(34,211,238,.14),transparent);animation:scan 5s linear infinite}
+@keyframes scan{from{top:-90px}to{top:100%}}
+.tilt{position:relative;z-index:2;padding:34px 6px 24px;transition:transform .15s ease-out;transform-style:preserve-3d}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.layer{cursor:pointer;outline:none;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.layer.sel{transform:translateY(-9px)}
+.layer .top{transition:fill .4s,stroke .4s}
+.layer.off .top{fill:rgba(255,84,112,.17);stroke:var(--red)}
+.layer.on .top{fill:rgba(25,230,161,.17);stroke:var(--green)}
+.layer.off .sideL,.layer.off .sideR{fill:rgba(120,30,50,.55);stroke:rgba(255,84,112,.6)}
+.layer.on .sideL,.layer.on .sideR{fill:rgba(8,90,70,.6);stroke:rgba(25,230,161,.6)}
+.layer.off{filter:drop-shadow(0 0 7px rgba(255,84,112,.35))}
+.layer.on{filter:drop-shadow(0 0 9px rgba(25,230,161,.45))}
+.layer:hover .top,.layer:focus-visible .top{stroke-width:3}
+.top{stroke-width:2;stroke-linejoin:round}.sideL,.sideR{stroke-width:1.2}
+.threat{fill:var(--red);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.25;r:3}50%{opacity:1;r:5.5}}
+.layer.on .threat{display:none}.layer.off .holo{display:none}
+.holo{fill:none;stroke:var(--green);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:float 2.6s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.ret{opacity:0;transition:opacity .25s;stroke:var(--amber);stroke-width:2.5;fill:none}
+.layer.sel .ret{opacity:1}
+.lead{stroke:rgba(143,165,198,.45);stroke-dasharray:4 4;fill:none}
+.lnum{font:700 22px Arial;fill:var(--cyan)}
+.lname{font:700 15px Arial;fill:var(--text)}
+.lstat{font:700 11px Arial;letter-spacing:.14em}
+.layer.off .lstat{fill:var(--red)}.layer.on .lstat{fill:var(--green)}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;min-height:540px}
+aside h2{margin:0;font-size:22px}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.14em;padding:4px 10px;border-radius:20px;border:1px solid}
+.badge.off{color:var(--red);border-color:var(--red);background:rgba(255,84,112,.1)}
+.badge.on{color:var(--green);border-color:var(--green);background:rgba(25,230,161,.1)}
+.blk h3{margin:0 0 4px;font-size:11px;letter-spacing:.16em;color:var(--cyan)}
+.blk p,.blk li{margin:0;font-size:14px;line-height:1.5;color:#d5e2f7}
+.blk ul{margin:0;padding-left:18px}
+.cmd{font:12.5px Arial;background:#030814;border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--green);word-break:break-all}
+.empty{margin:auto;text-align:center;color:var(--muted);font-size:15px;line-height:1.6;max-width:300px}
+.empty svg{width:70px;margin:0 auto 10px;overflow:visible}
+.log{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;font-size:11px;color:var(--muted);line-height:1.7;min-height:64px}
+.log b{color:var(--cyan)}
+footer{margin-top:16px;text-align:center;color:var(--muted);font-size:11px;letter-spacing:.14em;line-height:1.8}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;background:#0b1830;border:1px solid var(--cyan);
+  color:var(--text);padding:10px 16px;border-radius:8px;font-size:13px;transition:.3s;z-index:20;max-width:90vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:900px){main{grid-template-columns:1fr}.kpis{grid-template-columns:1fr}.stage,aside{min-height:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="hud-frame">
-  <h1>HARDENING</h1>
-  <div class="subtitle">SIMULADOR AR // REDUCCIÓN DE SUPERFICIE DE ATAQUE</div>
-  <div class="scanline"></div>
-
-  <div class="status-panel">
-    <div class="status-box" id="statusBox">
-      <div class="label">SUPERFICIE DE ATAQUE</div>
-      <div class="value" id="surfaceValue">100%</div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>HARD<span>ENING</span></h1>
+      <p class="sub">SIMULADOR AR // REDUCCIÓN DE SUPERFICIE DE ATAQUE</p>
     </div>
-    <div class="status-box" id="riskBox">
-      <div class="label">NIVEL DE RIESGO</div>
-      <div class="value" id="riskValue">CRÍTICO</div>
+    <div class="tools">
+      <button class="btn primary" id="btnAll"></button>
+      <button class="btn" id="btnAR" aria-pressed="false">◉ MODO AR (CÁMARA)</button>
+      <button class="btn" id="btnExp">⬇ EXPORTAR HTML</button>
     </div>
-    <div class="status-box" id="hardenedBox">
-      <div class="label">CAPAS ENDURECIDAS</div>
-      <div class="value" id="hardenedValue">0/6</div>
+  </header>
+
+  <p class="intro"><b>¿Qué es el hardening?</b> Es “blindar” un sistema: quitar lo que no se necesita y configurar bien lo que sí.
+    Cada capa de la pila es un lugar donde un atacante podría entrar. Al endurecerla, la <b>superficie de ataque</b> (todo lo que puede ser atacado) se reduce.</p>
+
+  <section class="kpis" aria-live="polite">
+    <div class="kpi"><small>SUPERFICIE DE ATAQUE</small><strong id="kSurf">100%</strong><div class="bar"><i id="kBar"></i></div></div>
+    <div class="kpi"><small>NIVEL DE RIESGO</small><strong id="kRisk">CRÍTICO</strong></div>
+    <div class="kpi"><small>CAPAS ENDURECIDAS</small><strong id="kCnt">0/6</strong></div>
+  </section>
+
+  <main>
+    <div class="stage" id="stage">
+      <video id="vid" playsinline muted></video>
+      <div class="corner a"></div><div class="corner b"></div><div class="corner c"></div><div class="corner d"></div>
+      <div class="hud tl">TRACKING · 6 CAPAS</div><div class="hud tr" id="hudMode">MODO: HUD</div>
+      <div class="hud bl">ISO 27001 · CIS · NIST</div><div class="hud br" id="hudSel">SIN SELECCIÓN</div>
+      <div class="scan"></div>
+      <div class="tilt" id="tilt"><svg id="svg" viewBox="0 0 700 620" role="group" aria-label="Pila de seis capas de seguridad"></svg></div>
     </div>
-  </div>
 
-  <button class="toggle-btn" id="globalToggle" onclick="toggleAll()">▶ APLICAR HARDENING A TODAS LAS CAPAS</button>
+    <aside id="panel" aria-live="polite"></aside>
+  </main>
 
-  <div class="layer-grid" id="grid"></div>
-
-  <footer>CLIC EN CADA CAPA PARA VER DETALLES Y ALTERNAR ESTADO · CONCEPTO: HARDENING DE SISTEMAS</footer>
+  <footer>CLIC EN CADA CAPA PARA VER DETALLES Y ALTERNAR ESTADO · CONCEPTO: HARDENING DE SISTEMAS<br>
+    Contenido didáctico: ejemplos de buenas prácticas; pruébalos primero en un laboratorio.</footer>
 </div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
-const layers = [
-  {
-    id: "os",
-    title: "1. SISTEMA OPERATIVO",
-    vuln: "Servicios innecesarios activos, cuentas por defecto sin cambiar",
-    hard: "Servicios mínimos, cuentas default deshabilitadas, parches aplicados",
-    detail: "<strong>Hardening de SO:</strong> deshabilitar servicios no usados, eliminar/renombrar cuentas por defecto (admin/root), aplicar parches críticos, configurar políticas de contraseñas robustas y registro de auditoría (logging)."
-  },
-  {
-    id: "net",
-    title: "2. RED",
-    vuln: "Puertos abiertos sin justificación, sin segmentación VLAN",
-    hard: "Firewall con reglas least-privilege, VLANs segmentadas, puertos cerrados",
-    detail: "<strong>Hardening de red:</strong> cerrar puertos no usados, implementar listas de control de acceso (ACL), segmentación con VLANs, deshabilitar protocolos inseguros (Telnet, SNMP v1)."
-  },
-  {
-    id: "app",
-    title: "3. APLICACIONES",
-    vuln: "Versiones desactualizadas, configuración por defecto del proveedor",
-    hard: "Versiones parchadas, configuración mínima necesaria, WAF activo",
-    detail: "<strong>Hardening de aplicaciones:</strong> actualizar dependencias y frameworks, deshabilitar mensajes de error verbosos en producción, validar entradas, usar WAF (Web Application Firewall)."
-  },
-  {
-    id: "id",
-    title: "4. IDENTIDAD Y ACCESO",
-    vuln: "Sin MFA, privilegios excesivos (over-privilege)",
-    hard: "MFA obligatorio, principio de mínimo privilegio aplicado",
-    detail: "<strong>Hardening IAM:</strong> autenticación multifactor (MFA), principio de mínimo privilegio, revisión periódica de accesos, eliminación de cuentas inactivas."
-  },
-  {
-    id: "phys",
-    title: "5. SEGURIDAD FÍSICA",
-    vuln: "Acceso físico sin control, puertos USB expuestos",
-    hard: "Acceso restringido, puertos bloqueados, CCTV y logs de acceso",
-    detail: "<strong>Hardening físico:</strong> control de acceso a salas de servidores, bloqueo de puertos USB no autorizados, cifrado de discos en caso de robo del equipo."
-  },
-  {
-    id: "patch",
-    title: "6. GESTIÓN DE PARCHES",
-    vuln: "Sin ciclo definido de actualización, CVEs sin remediar",
-    hard: "Ciclo de parcheo programado, escaneo de vulnerabilidades activo",
-    detail: "<strong>Hardening de gestión de parches:</strong> calendario de actualizaciones, escaneo continuo de CVEs (vulnerabilidades conocidas), pruebas en entorno de staging antes de producción."
-  }
+const PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+const LAYERS = [
+ {n:'Red y perímetro', w:16, tool:'Firewall (nftables / ufw / Windows Defender Firewall)',
+  que:'La puerta de entrada del sistema: firewall, puertos abiertos y servicios visibles desde la red.',
+  para:'Reducir lo que un atacante puede ver y alcanzar desde fuera.',
+  riesgo:'Puertos innecesarios abiertos permiten escaneos, accesos remotos y movimiento lateral.',
+  med:['Cerrar los puertos que no se usan','Firewall con denegación por defecto','SSH solo con llaves, no con contraseña','Segmentar la red en zonas'],
+  cmd:'sudo ufw default deny incoming && sudo ufw enable'},
+ {n:'Sistema operativo', w:16, tool:'Lynis (Linux) · Security Compliance Toolkit (Windows)',
+  que:'La base sobre la que corre todo: kernel, paquetes y configuración del sistema.',
+  para:'Cerrar fallas conocidas y alinear el sistema con una línea base de seguridad (CIS).',
+  riesgo:'Un sistema sin parches ni configuración segura es la vía más común de intrusión.',
+  med:['Actualizaciones de seguridad al día','Quitar paquetes y servicios innecesarios','Aplicar una línea base (CIS)','Activar arranque seguro (Secure Boot)'],
+  cmd:'sudo lynis audit system'},
+ {n:'Cuentas y accesos', w:15, tool:'sudo / PAM · MFA · Directivas de grupo (GPO)',
+  que:'Quién puede entrar y qué puede hacer: usuarios, contraseñas y privilegios.',
+  para:'Que cada persona o servicio tenga solo el acceso que necesita (mínimo privilegio).',
+  riesgo:'Cuentas por defecto o con demasiados privilegios convierten un error pequeño en un incidente grave.',
+  med:['Mínimo privilegio y sudo auditado','Autenticación multifactor (MFA)','Bloqueo tras intentos fallidos','Deshabilitar login directo de root'],
+  cmd:'sudo sshd -T | grep -E "permitrootlogin|passwordauthentication"'},
+ {n:'Aplicaciones y servicios', w:15, tool:'SELinux / AppArmor',
+  que:'Los programas y servicios que ejecutan tu negocio: web, bases de datos, agentes.',
+  para:'Limitar el daño si una aplicación es comprometida, confinándola en un perímetro propio.',
+  riesgo:'Una aplicación vulnerable sin confinamiento puede tocar todo el sistema.',
+  med:['Confinar con SELinux o AppArmor','Ejecutar como usuario sin privilegios','Actualizar dependencias','Desactivar módulos y funciones no usados'],
+  cmd:'getenforce   # SELinux   |   sudo aa-status   # AppArmor'},
+ {n:'Datos', w:14, tool:'LUKS / BitLocker · copias 3-2-1',
+  que:'La información que realmente se quiere proteger: archivos, bases de datos y copias de respaldo.',
+  para:'Que, aunque alguien llegue hasta aquí, no pueda leer, alterar ni destruir la información.',
+  riesgo:'Datos sin cifrar y sin respaldo probado significan fuga o pérdida total.',
+  med:['Cifrado en reposo y en tránsito','Respaldos 3-2-1 con pruebas de restauración','Permisos mínimos por carpeta','Clasificar los datos por sensibilidad'],
+  cmd:'sudo cryptsetup status <nombre-del-volumen>'},
+ {n:'Registro y monitoreo', w:14, tool:'auditd + rsyslog / journald · Wazuh',
+  que:'Los “ojos” del sistema: registros de qué pasó, quién lo hizo y cuándo.',
+  para:'Detectar ataques a tiempo, investigar incidentes y demostrar cumplimiento.',
+  riesgo:'Sin registros no se detecta un ataque ni se puede reconstruir lo ocurrido.',
+  med:['Auditar archivos críticos con auditd','Centralizar logs fuera del equipo','Alertas ante eventos sospechosos','Automatizar la línea base con Microsoft DSC v3'],
+  cmd:'sudo auditctl -w /etc/passwd -p wa -k identidad'}
 ];
 
-let state = {};
-layers.forEach(l => state[l.id] = { hardened: false, open: false });
+const $ = id => document.getElementById(id);
+const state = LAYERS.map(() => false);
+let sel = null, shownSurf = 100;
+const NS = 'http://www.w3.org/2000/svg';
 
-function render() {
-  const grid = document.getElementById("grid");
-  grid.innerHTML = "";
-  let hardenedCount = 0;
-
-  layers.forEach(l => {
-    const s = state[l.id];
-    if (s.hardened) hardenedCount++;
-    const card = document.createElement("div");
-    card.className = "layer-card " + (s.hardened ? "hardened" : "vulnerable") + (s.open ? " open" : "");
-    card.onclick = () => { s.open = !s.open; render(); };
-    card.innerHTML = `
-      <div class="corner tl"></div><div class="corner tr"></div>
-      <div class="corner bl"></div><div class="corner br"></div>
-      <div class="layer-title">${l.title}</div>
-      <div class="layer-status">${s.hardened ? "● ENDURECIDO" : "● VULNERABLE"} — clic para alternar</div>
-      <div class="layer-detail">
-        <div>${s.hardened ? l.hard : l.vuln}</div>
-        <div style="margin-top:8px">${l.detail}</div>
-        <div style="margin-top:8px; text-align:right;">
-          <button onclick="event.stopPropagation(); toggleOne('${l.id}')" style="background:transparent;border:1px solid currentColor;color:inherit;padding:5px 10px;border-radius:4px;font-family:Arial,sans-serif;font-size:11px;cursor:pointer;">
-            ${s.hardened ? "REVERTIR A VULNERABLE" : "APLICAR HARDENING"}
-          </button>
-        </div>
-      </div>
-    `;
-    grid.appendChild(card);
+/* ---------- SVG de la pila isométrica ---------- */
+const CX = 215, HW = 150, HH = 55, TH = 22, GAP = 82, Y0 = 110;
+function buildSVG(){
+  let s = '';
+  LAYERS.forEach((L,i) => {
+    const cy = Y0 + i*GAP;
+    const top = `${CX},${cy-HH} ${CX+HW},${cy} ${CX},${cy+HH} ${CX-HW},${cy}`;
+    const sl = `${CX-HW},${cy} ${CX},${cy+HH} ${CX},${cy+HH+TH} ${CX-HW},${cy+TH}`;
+    const sr = `${CX+HW},${cy} ${CX},${cy+HH} ${CX},${cy+HH+TH} ${CX+HW},${cy+TH}`;
+    const x0=CX-HW-24,x1=CX+HW+24,y0=cy-HH-14,y1=cy+HH+TH+12,l=18;
+    const ret = `M${x0},${y0+l} V${y0} H${x0+l} M${x1-l},${y0} H${x1} V${y0+l} M${x1},${y1-l} V${y1} H${x1-l} M${x0+l},${y1} H${x0} V${y1-l}`;
+    s += `<g class="layer off" data-i="${i}" tabindex="0" role="button" aria-pressed="false" aria-label="Capa ${i+1}: ${L.n}">
+      <path class="ret" d="${ret}"/>
+      <polygon class="sideL" points="${sl}"/><polygon class="sideR" points="${sr}"/>
+      <polygon class="top" points="${top}"/>
+      <circle class="threat" cx="${CX-60}" cy="${cy-4}" r="3" style="animation-delay:${i*.2}s"/>
+      <circle class="threat" cx="${CX+25}" cy="${cy-18}" r="3" style="animation-delay:${(i*.2+.5).toFixed(1)}s"/>
+      <circle class="threat" cx="${CX+70}" cy="${cy+8}" r="3" style="animation-delay:${(i*.2+1).toFixed(1)}s"/>
+      <g transform="translate(${CX},${cy-4})"><g class="holo">
+        <path d="M0,-14 L12,-9 V2 C12,10 6,15 0,18 C-6,15 -12,10 -12,2 V-9 Z"/><path d="M-5,2 L-1,6 L6,-4"/></g></g>
+      <path class="lead" d="M${CX+HW+8},${cy} H430"/>
+      <text class="lnum" x="440" y="${cy-4}">0${i+1}</text>
+      <text class="lname" x="478" y="${cy-5}">${L.n}</text>
+      <text class="lstat" x="478" y="${cy+14}" data-stat>VULNERABLE</text>
+    </g>`;
   });
+  $('svg').innerHTML = s;
+}
 
-  const pct = Math.round((6 - hardenedCount) / 6 * 100);
-  document.getElementById("surfaceValue").textContent = pct + "%";
-  document.getElementById("hardenedValue").textContent = hardenedCount + "/6";
+/* ---------- Estado e indicadores ---------- */
+function riskOf(v){ return v>75?['CRÍTICO','var(--red)']:v>50?['ALTO','var(--amber)']:v>25?['MEDIO','#f6e05e']:['BAJO','var(--green)']; }
+function animateSurf(target){
+  const from = shownSurf, t0 = performance.now();
+  (function step(t){
+    const k = Math.min(1,(t-t0)/600); shownSurf = Math.round(from + (target-from)*k);
+    $('kSurf').textContent = shownSurf + '%';
+    if(k<1) requestAnimationFrame(step);
+  })(t0);
+}
+function update(){
+  const hard = state.reduce((a,b,i)=>a+(b?LAYERS[i].w:0),0);
+  const surf = 100 - hard, cnt = state.filter(Boolean).length, r = riskOf(surf);
+  animateSurf(surf);
+  $('kBar').style.width = surf+'%'; $('kBar').style.backgroundPosition = (100-surf)+'% 0';
+  $('kRisk').textContent = r[0]; $('kRisk').style.color = r[1]; $('kSurf').style.color = r[1];
+  $('kCnt').textContent = cnt+'/6';
+  $('btnAll').textContent = cnt===6 ? '↺ REVERTIR TODAS LAS CAPAS' : '▶ APLICAR HARDENING A TODAS LAS CAPAS';
+  document.querySelectorAll('.layer').forEach(g=>{
+    const i=+g.dataset.i, on=state[i];
+    g.classList.toggle('on',on); g.classList.toggle('off',!on); g.classList.toggle('sel',sel===i);
+    g.setAttribute('aria-pressed',on);
+    g.querySelector('[data-stat]').textContent = on ? 'ENDURECIDA' : 'VULNERABLE';
+  });
+  $('hudSel').textContent = sel===null ? 'SIN SELECCIÓN' : 'CAPA 0'+(sel+1)+' · '+(state[sel]?'SEGURA':'EXPUESTA');
+  renderPanel();
+}
 
-  const riskValue = document.getElementById("riskValue");
-  const surfaceBox = document.getElementById("statusBox");
-  const riskBox = document.getElementById("riskBox");
-  const hardenedBox = document.getElementById("hardenedBox");
-
-  if (hardenedCount === 6) {
-    riskValue.textContent = "MÍNIMO";
-    [surfaceBox, riskBox, hardenedBox].forEach(b => b.classList.add("safe"));
-  } else if (hardenedCount >= 3) {
-    riskValue.textContent = "MODERADO";
-    [surfaceBox, riskBox, hardenedBox].forEach(b => b.classList.remove("safe"));
-  } else {
-    riskValue.textContent = "CRÍTICO";
-    [surfaceBox, riskBox, hardenedBox].forEach(b => b.classList.remove("safe"));
+/* ---------- Panel de detalle ---------- */
+const LOG = [];
+function log(msg){
+  const t = new Date().toLocaleTimeString('es-PE',{hour12:false});
+  LOG.unshift(`<b>[${t}]</b> ${msg}`); LOG.length = Math.min(LOG.length,3);
+  const el = $('log'); if(el) el.innerHTML = LOG.join('<br>');
+}
+function renderPanel(){
+  const p = $('panel');
+  if(sel===null){
+    p.innerHTML = `<div class="empty"><svg viewBox="0 0 60 70"><path d="M30,4 L54,14 V36 C54,52 42,62 30,67 C18,62 6,52 6,36 V14 Z" fill="none" stroke="#22d3ee" stroke-width="2.5"/><path d="M19,35 L27,43 L42,26" fill="none" stroke="#19e6a1" stroke-width="3" stroke-linecap="round"/></svg>
+      Selecciona una capa de la pila para ver <b>qué es</b>, <b>para qué sirve</b> y cómo endurecerla.</div><div class="log" id="log"></div>`;
+    log('Simulador listo. Superficie de ataque inicial: 100%'); return;
   }
+  const L = LAYERS[sel], on = state[sel];
+  p.innerHTML = `
+    <div><span class="badge ${on?'on':'off'}">${on?'ENDURECIDA':'VULNERABLE'}</span></div>
+    <h2>0${sel+1} · ${L.n}</h2>
+    <div class="blk"><h3>¿QUÉ ES?</h3><p>${L.que}</p></div>
+    <div class="blk"><h3>¿PARA QUÉ SIRVE ENDURECERLA?</h3><p>${L.para}</p></div>
+    <div class="blk"><h3>RIESGO SI SE DEJA ASÍ</h3><p>${L.riesgo}</p></div>
+    <div class="blk"><h3>MEDIDAS</h3><ul>${L.med.map(m=>`<li>${m}</li>`).join('')}</ul></div>
+    <div class="blk"><h3>HERRAMIENTA</h3><p>${L.tool}</p></div>
+    <div class="blk"><h3>EJEMPLO</h3><div class="cmd" id="cmd"></div></div>
+    <button class="btn ${on?'':'primary'}" id="btnTog">${on?'↺ REVERTIR ESTA CAPA':'✔ ENDURECER ESTA CAPA'} (−${L.w}%)</button>
+    <div class="log" id="log"></div>`;
+  $('cmd').textContent = L.cmd;
+  $('btnTog').onclick = () => toggle(sel);
+  $('log').innerHTML = LOG.join('<br>');
+}
+function toggle(i){
+  state[i] = !state[i];
+  log(`Capa 0${i+1} <b>${LAYERS[i].n}</b> ${state[i]?'endurecida (−'+LAYERS[i].w+'%)':'revertida (+'+LAYERS[i].w+'%)'}`);
+  update();
 }
 
-function toggleOne(id) {
-  state[id].hardened = !state[id].hardened;
-  render();
+/* ---------- Eventos ---------- */
+function pick(i){ sel = i; toggle(i); }
+$('svg').addEventListener('click', e => { const g = e.target.closest('.layer'); if(g) pick(+g.dataset.i); });
+$('svg').addEventListener('keydown', e => {
+  const g = e.target.closest('.layer'); if(!g) return;
+  if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(+g.dataset.i); }
+});
+$('btnAll').onclick = () => {
+  const all = state.every(Boolean); state.fill(!all);
+  log(all ? 'Todas las capas revertidas' : '<b>Hardening aplicado a las 6 capas</b>'); update();
+};
+
+/* Parallax tipo AR */
+const stage = $('stage'), tilt = $('tilt');
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  stage.addEventListener('pointermove', e => {
+    const r = stage.getBoundingClientRect(), x = (e.clientX-r.left)/r.width-.5, y = (e.clientY-r.top)/r.height-.5;
+    tilt.style.transform = `perspective(900px) rotateX(${(-y*7).toFixed(2)}deg) rotateY(${(x*9).toFixed(2)}deg)`;
+  });
+  stage.addEventListener('pointerleave', () => tilt.style.transform = '');
 }
 
-function toggleAll() {
-  const allHardened = layers.every(l => state[l.id].hardened);
-  layers.forEach(l => state[l.id].hardened = !allHardened);
-  render();
-}
+/* Toast */
+let tt;
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),3200); }
 
-render();
+/* Modo AR con cámara */
+let stream = null;
+$('btnAR').onclick = async () => {
+  const btn = $('btnAR');
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; $('vid').srcObject=null; stage.classList.remove('ar');
+    btn.setAttribute('aria-pressed','false'); $('hudMode').textContent='MODO: HUD'; return; }
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('sin API');
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+    $('vid').srcObject = stream; await $('vid').play();
+    stage.classList.add('ar'); btn.setAttribute('aria-pressed','true'); $('hudMode').textContent='MODO: AR · CÁMARA';
+    toast('Modo AR activo: las capas se superponen a tu cámara. Nada se graba ni se envía.');
+  }catch(err){
+    stream = null; toast('No se pudo abrir la cámara (permiso denegado o no disponible). El modo HUD sigue activo.');
+  }
+};
+
+/* Exportar HTML autónomo */
+$('btnExp').onclick = () => {
+  try{
+    const blob = new Blob([PRISTINE],{type:'text/html;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'hardening-simulador-ar.html'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1500); toast('HTML exportado: archivo único, sin dependencias externas.');
+  }catch(e){ toast('No se pudo exportar desde este entorno. Usa Guardar página como…'); }
+};
+
+buildSVG(); update();
 </script>
 </body>
 </html>
