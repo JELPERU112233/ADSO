@@ -109,7 +109,6 @@ footer{margin-top:16px;text-align:center;color:var(--muted);font-size:11px;lette
     <div class="tools">
       <button class="btn primary" id="btnAll"></button>
       <button class="btn" id="btnAR" aria-pressed="false">◉ MODO AR (CÁMARA)</button>
-      <button class="btn" id="btnExp">⬇ EXPORTAR HTML</button>
     </div>
   </header>
 
@@ -141,8 +140,6 @@ footer{margin-top:16px;text-align:center;color:var(--muted);font-size:11px;lette
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-const PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-
 const LAYERS = [
  {n:'Red y perímetro', w:16, tool:'Firewall (nftables / ufw / Windows Defender Firewall)',
   que:'La puerta de entrada del sistema: firewall, puertos abiertos y servicios visibles desde la red.',
@@ -321,16 +318,6 @@ $('btnAR').onclick = async () => {
   }catch(err){
     stream = null; toast('No se pudo abrir la cámara (permiso denegado o no disponible). El modo HUD sigue activo.');
   }
-};
-
-/* Exportar HTML autónomo */
-$('btnExp').onclick = () => {
-  try{
-    const blob = new Blob([PRISTINE],{type:'text/html;charset=utf-8'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = 'hardening-simulador-ar.html'; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1500); toast('HTML exportado: archivo único, sin dependencias externas.');
-  }catch(e){ toast('No se pudo exportar desde este entorno. Usa Guardar página como…'); }
 };
 
 buildSVG(); update();
