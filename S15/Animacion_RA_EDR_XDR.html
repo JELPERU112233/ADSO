@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDR y XDR en realidad aumentada</title>
+<style>
+:root{
+  --noche:#0b1538; --marino:#1e2761; --hielo:#c5e8fd; --texto:#eef8ff; --suave:#a9bfe0;
+  --turquesa:#12d6b4; --ambar:#ffb84d; --amenaza:#ff5d75; --linea:rgba(197,232,253,.22);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Arial,Helvetica,sans-serif;background:var(--noche);color:var(--texto);line-height:1.45}
+button{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--texto);background:rgba(197,232,253,.08);
+  border:1px solid var(--linea);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:38px}
+button:hover:not(:disabled){background:rgba(197,232,253,.18)}
+button:disabled{opacity:.38;cursor:not-allowed}
+button:focus-visible,.nodo:focus-visible{outline:3px solid var(--ambar);outline-offset:2px}
+button.principal{background:var(--turquesa);border-color:var(--turquesa);color:#04231d;font-weight:bold}
+button.principal:hover:not(:disabled){background:#4be8cd}
+button.peligro{background:var(--amenaza);border-color:var(--amenaza);color:#2b0209;font-weight:bold}
+button.peligro:hover:not(:disabled){background:#ff8799}
+button[aria-pressed="true"],button[aria-pressed="true"]:hover:not(:disabled){background:var(--hielo);border-color:var(--hielo);color:var(--marino);font-weight:bold}
+
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh;min-height:620px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 18px;border-bottom:1px solid var(--linea);background:var(--marino)}
+h1{font-size:19px;margin:0;margin-right:auto}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+.herr{display:flex;gap:6px;flex-wrap:wrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.zona{display:grid;grid-template-rows:1fr auto;min-width:0;min-height:0}
+
+/* Escenario holografico */
+#escenario{position:relative;overflow:hidden;perspective:1300px;touch-action:pan-y;cursor:grab;
+  background:radial-gradient(ellipse at 50% 55%,#1b3074 0%,#0b1538 70%)}
+#escenario.arrastrando{cursor:grabbing}
+#camara{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#escenario.ra #camara{display:block}
+#escenario.ra{background:#000}
+#velo{position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(197,232,253,.035) 0 1px,transparent 1px 4px)}
+#escenario.ra #velo{background-color:rgba(5,10,35,.38)}
+.piso{position:absolute;left:-30%;right:-30%;bottom:-8%;height:62%;pointer-events:none;
+  background-image:linear-gradient(rgba(18,214,180,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(18,214,180,.22) 1px,transparent 1px);
+  background-size:52px 52px;transform:perspective(520px) rotateX(64deg);transform-origin:50% 100%;
+  -webkit-mask-image:linear-gradient(transparent,#000 70%);mask-image:linear-gradient(transparent,#000 70%)}
+#escenario.ra .piso{opacity:.55}
+.esquina{position:absolute;width:30px;height:30px;border:2px solid var(--turquesa);pointer-events:none;opacity:.8}
+.e1{left:10px;top:10px;border-right:0;border-bottom:0}.e2{right:10px;top:10px;border-left:0;border-bottom:0}
+.e3{left:10px;bottom:10px;border-right:0;border-top:0}.e4{right:10px;bottom:10px;border-left:0;border-top:0}
+#holo{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .18s ease-out}
+#svg{width:100%;height:100%;display:block;overflow:visible}
+#aviso{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:90%;background:#fff3dd;color:#3d2600;
+  padding:9px 14px;border-radius:8px;font-size:13px;display:none;z-index:6}
+#pista{position:absolute;right:48px;bottom:10px;font-size:12px;color:var(--suave);pointer-events:none;text-align:right}
+#ficha{position:absolute;left:18px;top:18px;width:min(310px,calc(100% - 36px));background:rgba(11,21,56,.95);
+  border:1px solid var(--turquesa);border-radius:12px;padding:14px 16px;display:none;z-index:5;box-shadow:0 0 28px rgba(18,214,180,.35)}
+#ficha h3{margin:0 40px 8px 0;font-size:16px}
+#ficha p{margin:6px 0;font-size:13px}
+#ficha b{color:var(--turquesa)}
+#ficha button{position:absolute;right:8px;top:8px;min-height:30px;padding:3px 10px}
+
+.controles{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--linea);background:var(--marino)}
+.puntos{display:flex;gap:5px;margin:0 6px}
+.puntos button{width:30px;min-height:30px;padding:0;border-radius:50%;font-size:12px}
+.sep{margin-left:auto}
+
+aside{overflow-y:auto;border-left:1px solid var(--linea);padding:18px 20px 28px;background:#101c49;min-height:0}
+aside h2{font-size:21px;margin:0 0 10px;line-height:1.25}
+aside p{margin:0 0 12px;font-size:14.5px}
+aside ul{margin:0 0 12px;padding-left:18px;font-size:14px}
+aside li{margin-bottom:5px}
+.simple{background:var(--hielo);color:var(--marino);border-radius:10px;padding:11px 13px;font-size:14px;margin:0 0 14px}
+.fila{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
+.estado{border-left:4px solid var(--turquesa);background:rgba(197,232,253,.08);padding:10px 12px;font-size:14px;margin-bottom:12px}
+.estado.mal{border-color:var(--amenaza)}.estado.alerta{border-color:var(--ambar)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:12px}
+th,td{border:1px solid var(--linea);padding:6px 7px;text-align:left;vertical-align:top}
+th{background:var(--marino)}
+.opcion{display:block;width:100%;text-align:left;margin-bottom:8px}
+.opcion.ok{background:var(--turquesa);color:#04231d;opacity:1}
+.opcion.no{background:var(--amenaza);color:#2b0209;opacity:1}
+
+dialog{background:#101c49;color:var(--texto);border:1px solid var(--turquesa);border-radius:12px;max-width:640px;width:92%;font-size:14px}
+dialog::backdrop{background:rgba(3,7,24,.75)}
+dialog a{color:var(--hielo)}
+
+/* SVG */
+svg text{font-family:Arial,Helvetica,sans-serif;fill:var(--texto)}
+.nodo{cursor:pointer}
+.nodo .base{fill:rgba(30,39,97,.75);stroke:var(--hielo);stroke-width:1.6;transition:stroke .3s,fill .3s}
+.nodo .anillo{fill:none;stroke:var(--hielo);stroke-width:1;stroke-dasharray:4 8;opacity:.55;animation:guion 6s linear infinite}
+.nodo .icono{stroke:var(--hielo);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s}
+.nodo .flota{animation:flota 4.2s ease-in-out infinite}
+.nodo .placa{fill:rgba(8,15,44,.88);stroke:var(--linea)}
+.nodo:hover .base{fill:rgba(74,100,190,.8)}
+.nodo.visto .base,.nodo.visto .anillo{stroke:var(--turquesa)} .nodo.visto .icono{stroke:var(--turquesa)}
+.nodo.visto .anillo{opacity:1;stroke-width:2.5}
+.nodo.ataque .base,.nodo.ataque .anillo{stroke:var(--amenaza)} .nodo.ataque .icono{stroke:var(--amenaza)}
+.nodo.ataque .base{fill:rgba(130,20,55,.75);animation:late 1.1s ease-in-out infinite}
+.nodo.ataque .anillo{opacity:1;stroke-width:2.5}
+.nodo.ciego{opacity:.38}
+.nodo.ciego.ataque{opacity:.62}
+.nodo.contenido .base,.nodo.contenido .anillo,.nodo.contenido .icono{stroke:var(--ambar)}
+.nodo.contenido .anillo{stroke-dasharray:none;stroke-width:4;opacity:1}
+.flujo{fill:none;stroke:var(--turquesa);stroke-width:2.2;stroke-dasharray:7 9;animation:guion 1.2s linear infinite}
+.flujo.gris{stroke:var(--suave);opacity:.4}
+.ruta{fill:none;stroke:var(--amenaza);stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round;animation:guion 1.4s linear infinite}
+.flujo.orden{stroke:var(--ambar);stroke-width:3}
+.caja{fill:rgba(11,21,56,.9);stroke:var(--linea);stroke-width:1.4;transition:stroke .3s,fill .3s}
+.caja.on{stroke:var(--turquesa);stroke-width:2.4}
+.caja.mal{stroke:var(--amenaza);fill:rgba(110,16,48,.85);stroke-width:2.4}
+.caja.av{stroke:var(--ambar);stroke-width:2.4;fill:rgba(90,56,8,.88)}
+.aparece{animation:aparece .55s ease-out both}
+.muted{fill:var(--suave)}
+.pausado *{animation-play-state:paused!important}
+@keyframes guion{to{stroke-dashoffset:-64}}
+@keyframes flota{50%{transform:translateY(-7px)}}
+@keyframes late{50%{fill:rgba(210,40,80,.85)}}
+@keyframes aparece{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+@media (max-width:940px){
+  .app{height:auto;display:block}
+  main{display:block}
+  #escenario{height:min(64vw,78vh);min-height:290px}
+  aside{border-left:0;border-top:1px solid var(--linea);overflow:visible}
+  #pista{display:none}
+  #ficha{top:8px;left:8px;max-height:calc(100% - 16px);overflow:auto}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>EDR y XDR en realidad aumentada</h1>
+    <nav id="tabs" aria-label="Capítulos"></nav>
+    <div class="herr">
+      <button id="btnCam" aria-pressed="false">Activar cámara (RA)</button>
+      <button id="btnFull">Pantalla completa</button>
+      <button id="btnFuentes">Fuentes</button>
+    </div>
+  </header>
+  <main>
+    <div class="zona">
+      <div id="escenario">
+        <video id="camara" playsinline muted autoplay></video>
+        <div class="piso"></div><div id="velo"></div>
+        <div id="holo"><svg id="svg" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Escena interactiva"></svg></div>
+        <span class="esquina e1"></span><span class="esquina e2"></span><span class="esquina e3"></span><span class="esquina e4"></span>
+        <div id="aviso" role="alert"></div>
+        <div id="ficha" role="dialog" aria-live="polite"></div>
+        <div id="pista">Toca un holograma para saber qué es.<br>Arrastra para inclinar la vista.</div>
+      </div>
+      <div class="controles">
+        <button id="btnPrev">Anterior</button>
+        <button id="btnPlay" class="principal">Reproducir</button>
+        <button id="btnNext">Siguiente</button>
+        <div class="puntos" id="puntos"></div>
+        <button id="btnMenos" class="sep" aria-label="Alejar">−</button>
+        <button id="btnMas" aria-label="Acercar">+</button>
+        <button id="btnCentro">Centrar</button>
+      </div>
+    </div>
+    <aside id="panel" aria-live="polite"></aside>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Fuentes y alcance</h3>
+  <p><b>Conceptos de EDR y XDR</b> (consultados por búsqueda web, noviembre de 2026):</p>
+  <ul>
+    <li><a href="https://learn.microsoft.com/en-us/training/modules/implement-defender-endpoint-intune/02-understand-defender-endpoint" target="_blank" rel="noopener">Microsoft Learn: sensores, telemetría y servicio en la nube</a></li>
+    <li><a href="https://learn.microsoft.com/defender-endpoint/overview-endpoint-detection-response" target="_blank" rel="noopener">Microsoft Learn: detección y respuesta en endpoints</a></li>
+    <li><a href="https://learn.microsoft.com/en-us/unified-secops/defender-xdr-portal" target="_blank" rel="noopener">Microsoft Learn: Defender XDR</a></li>
+    <li><a href="https://learn.microsoft.com/defender-xdr/automatic-attack-disruption" target="_blank" rel="noopener">Microsoft Learn: interrupción automática de ataques</a></li>
+    <li><a href="https://www.csoonline.com/article/3829750/4-key-trends-reshaping-the-siem-market.html" target="_blank" rel="noopener">CSO Online: convergencia de SIEM, XDR y SOAR</a> (fuente secundaria)</li>
+  </ul>
+  <p><b>Alcance:</b> el escenario, los nombres (ana.torres, PC-ANA, SRV-ARCHIVOS) y la dirección 203.0.113.45 (rango reservado para documentación) son ficticios. Es un modelo didáctico: lo que cada producto detecta y las acciones que puede ejecutar dependen del fabricante, la licencia, las integraciones y la configuración. Los códigos MITRE ATT&amp;CK proceden de conocimiento previo del asistente; verifíquelos en attack.mitre.org.</p>
+  <p><b>Sobre la realidad aumentada:</b> superpone hologramas a la imagen de la cámara; no ancla objetos al espacio físico ni usa WebXR. El video no se graba ni se envía.</p>
+  <form method="dialog"><button class="principal">Cerrar</button></form>
+</dialog>
+
+<script>
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const $=id=>document.getElementById(id);
+const svg=$("svg"), panel=$("panel"), escenario=$("escenario"), holo=$("holo");
+const calmado=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- utilidades SVG ---------- */
+function el(tag,attrs={},parent=svg){
+  const n=document.createElementNS(NS,tag);
+  for(const k in attrs) n.setAttribute(k,attrs[k]);
+  if(parent) parent.appendChild(n);
+  return n;
+}
+function texto(x,y,t,{size=15,anchor="middle",bold=false,cls="",fill=null}={},parent=svg){
+  const n=el("text",{x,y,"font-size":size,"text-anchor":anchor},parent);
+  if(bold) n.setAttribute("font-weight","bold");
+  if(cls) n.setAttribute("class",cls);
+  if(fill) n.style.fill=fill;
+  n.textContent=t; return n;
+}
+function caja(x,y,w,h,cls="",parent=svg,rx=10){return el("rect",{x,y,width:w,height:h,rx,class:"caja "+cls},parent)}
+function linea(d,cls="flujo",parent=svg,paquete=true){
+  el("path",{d,class:cls},parent);
+  if(paquete && !calmado && !cls.includes("gris")){
+    const color=cls.includes("ruta")?"#ff5d75":cls.includes("orden")?"#ffb84d":"#12d6b4";
+    const c=el("circle",{r:5,fill:color},parent);
+    el("animateMotion",{dur:"1.8s",repeatCount:"indefinite",path:d},c);
+  }
+}
+
+/* Iconos propios, centrados en (0,0) */
+const ICONOS={
+  pc:"M-24 -18h48v30h-48z M-32 20h64 M-8 -6l6 5-6 5 M2 5h9",
+  servidor:"M-20 -24h40v14h-40z M-20 -7h40v14h-40z M-20 10h40v14h-40z M-12 -17h2 M-12 0h2 M-12 17h2 M2 -17h10 M2 0h10 M2 17h10",
+  correo:"M-26 -17h52v34h-52z M-26 -15l26 19 26-19",
+  identidad:"M0 -22a10 10 0 1 1 -.1 0z M-21 22c2-26 40-26 42 0z",
+  nube:"M-19 15c-15 0-14-21 2-20c2-20 31-22 35-3c17-2 18 23 2 23z",
+  red:"M-7 -23h14v13h-14z M-28 11h14v13h-14z M14 11h14v13h-14z M0 -10v10 M-21 11v-11h42v11",
+  escudo:"M0 -25l22 8v14c0 15-10 24-22 29c-12-5-22-14-22-29v-14z M-9 -1l7 7 12-13",
+  nucleo:"M0 -26l22 13v26l-22 13-22-13v-26z M0 -9a9 9 0 1 1 -.1 0z M0 -26v17 M22 13l-14-8 M-22 13l14-8",
+  datos:"M-22 -17c0-12 44-12 44 0s-44 12-44 0v34c0 12 44 12 44 0v-34 M-22 0c0 12 44 12 44 0",
+  consola:"M-28 -22h56v36h-56z M-11 24h22 M0 14v10 M-18 4l9-10 8 7 14-14"
+};
+
+/* Fichas explicativas */
+const INFO={
+  pc:{t:"Equipo de usuario (endpoint)",q:"La laptop o PC desde donde trabaja una persona.",p:"Un agente EDR instalado en él observa procesos, archivos y conexiones.",v:"EDR y XDR"},
+  servidor:{t:"Servidor",q:"Computadora que presta servicios, como archivos o bases de datos.",p:"También es un endpoint: puede llevar agente EDR.",v:"EDR (si tiene agente) y XDR"},
+  correo:{t:"Correo",q:"El servicio de correo de la organización.",p:"Aporta señales como remitentes sospechosos, enlaces y adjuntos maliciosos.",v:"XDR, si está integrado"},
+  identidad:{t:"Identidad",q:"Las cuentas, contraseñas e inicios de sesión.",p:"Aporta señales como accesos desde lugares inusuales o abuso de privilegios.",v:"XDR, si está integrado"},
+  nube:{t:"Nube y aplicaciones",q:"Archivos y aplicaciones alojados en servicios en línea.",p:"Aporta señales como descargas masivas o permisos extraños.",v:"XDR, si está integrado"},
+  red:{t:"Red",q:"Los equipos y enlaces que transportan el tráfico.",p:"Aporta señales como conexiones internas anómalas o destinos sospechosos.",v:"XDR, si está integrado"},
+  agente:{t:"Agente EDR",q:"Un programa que corre dentro del equipo.",p:"Recoge la actividad, la envía a analizar y ejecuta las órdenes de respuesta.",v:"Es el sensor del EDR"},
+  analisis:{t:"Motor de análisis",q:"El servicio que examina la telemetría, normalmente en la nube.",p:"Combina indicadores conocidos, reglas de comportamiento y aprendizaje automático.",v:"EDR"},
+  consola:{t:"Consola del analista",q:"La pantalla donde el equipo de seguridad revisa alertas.",p:"Permite investigar la línea de tiempo y ordenar respuestas.",v:"Personas del SOC"},
+  edr:{t:"Consola EDR",q:"Reúne las alertas de los equipos con agente.",p:"Muestra qué pasó dentro de cada equipo.",v:"Solo endpoints"},
+  xdr:{t:"Núcleo XDR",q:"La capa que recibe señales de varias fuentes.",p:"Las relaciona por datos en común (cuenta, equipo, archivo, IP) y forma un incidente.",v:"Todas las capas integradas"},
+  siem:{t:"SIEM",q:"Sistema de gestión de información y eventos de seguridad.",p:"Recolecta registros de muchas fuentes, los conserva, busca y correlaciona.",v:"Registros de toda la organización"},
+  soar:{t:"SOAR",q:"Orquestación, automatización y respuesta de seguridad.",p:"Ejecuta guías de respuesta (playbooks) que conectan varias herramientas.",v:"Actúa sobre incidentes"}
+};
+function mostrarFicha(k){
+  const f=INFO[k]; if(!f) return;
+  $("ficha").innerHTML=`<button aria-label="Cerrar ficha">Cerrar</button><h3>${f.t}</h3>
+   <p><b>Qué es:</b> ${f.q}</p><p><b>Para qué sirve:</b> ${f.p}</p><p><b>Quién lo observa:</b> ${f.v}</p>`;
+  $("ficha").style.display="block";
+  $("ficha").querySelector("button").onclick=()=>$("ficha").style.display="none";
+}
+
+function nodo(x,y,icono,etiqueta,{clase="",ficha=icono,escala=1,sub="",parent=svg}={}){
+  const g=el("g",{transform:`translate(${x} ${y}) scale(${escala})`},parent);
+  const n=el("g",{class:"nodo "+clase,tabindex:0,role:"button","aria-label":etiqueta+(sub?", "+sub:"")},g);
+  el("ellipse",{cx:0,cy:22,rx:66,ry:20,class:"anillo"},n);
+  el("ellipse",{cx:0,cy:22,rx:46,ry:13,class:"base"},n);
+  const f=el("g",{class:"flota"},n);
+  el("circle",{cx:0,cy:-24,r:40,class:"base"},f);
+  el("path",{d:ICONOS[icono],class:"icono",transform:"translate(0 -24)"},f);
+  const w=Math.max(etiqueta.length*8.6,sub.length*7)+22;
+  el("rect",{x:-w/2,y:43,width:w,height:sub?39:24,rx:7,class:"placa"},n);
+  texto(0,60,etiqueta,{size:15,bold:true},n);
+  if(sub) texto(0,76,sub,{size:12.5,cls:"muted"},n);
+  n.addEventListener("click",()=>mostrarFicha(ficha));
+  n.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();mostrarFicha(ficha)}});
+  return n;
+}
+
+/* ---------- estado ---------- */
+const S={cap:0,paso:0,play:null,modo:"xdr",cont:null,resp:{},aprob:null,q:0,pts:0,elegida:null};
+const POS={correo:[170,150],pc:[170,425],identidad:[500,100],servidor:[830,425],nube:[830,150],red:[500,470]};
+const NOMBRES={correo:"Correo",pc:"PC-ANA",identidad:"Identidad",servidor:"SRV-ARCHIVOS",nube:"Nube",red:"Red"};
+
+/* ---------- Capitulo 1: panorama ---------- */
+const panorama={
+  nombre:"Qué son", pasos:4,
+  escena(){
+    const p=S.paso, c=[500,285];
+    if(p>=2) for(const k in POS) linea(`M${POS[k][0]} ${POS[k][1]-10} L${c[0]} ${c[1]-10}`);
+    for(const k in POS){
+      const esEP=(k==="pc"||k==="servidor");
+      let cl=""; if(p===1) cl=esEP?"visto":"ciego"; if(p>=2) cl="visto";
+      nodo(...POS[k],k,NOMBRES[k],{clase:cl});
+      if(p===1&&esEP){const [x,y]=POS[k];nodo(x+(x<500?120:-120),y-50,"escudo","Agente EDR",{clase:"visto",ficha:"agente",escala:.62})}
+    }
+    if(p===2) nodo(...c,"nucleo","XDR",{clase:"visto",ficha:"xdr",escala:1.15,sub:"relaciona señales"});
+    if(p===3){
+      nodo(415,285,"datos","SIEM",{clase:"visto",ficha:"siem",sub:"registros"});
+      nodo(585,285,"consola","SOAR",{clase:"visto",ficha:"soar",sub:"respuesta"});
+    }
+    const t=["Tu organización: varios lugares que un atacante puede tocar","EDR vigila por dentro los equipos y servidores","XDR reúne señales de varias capas","SIEM y SOAR: registros amplios y respuesta coordinada"][p];
+    texto(500,595,t,{size:18,bold:true});
+  },
+  panel(){
+    return [
+`<h2>Un atacante rara vez toca un solo lugar</h2>
+<p>Un incidente puede empezar con un correo, ejecutarse en una laptop, robar una cuenta y terminar copiando archivos de la nube.</p>
+<div class="simple"><b>En palabras simples:</b> imagina un edificio. Cada ambiente es un lugar que hay que cuidar. La pregunta es quién mira cada uno y quién junta lo que vieron.</div>
+<p>Toca cualquier holograma para ver qué es. Luego pulsa <b>Siguiente</b>.</p>`,
+`<h2>EDR: detección y respuesta en el endpoint</h2>
+<p><b>Endpoint Detection and Response.</b> Un agente en cada equipo recoge actividad (procesos, archivos, conexiones), detecta comportamientos sospechosos y permite investigar y responder.</p>
+<div class="simple"><b>Analogía:</b> un guardia dentro de cada oficina. Ve con detalle lo que ocurre ahí, pero no lo que pasa en el correo, las cuentas o la nube.</div>`,
+`<h2>XDR: detección y respuesta extendida</h2>
+<p><b>Extended Detection and Response.</b> Reúne señales de endpoints, correo, identidades, nube y red, las relaciona y presenta un incidente con la historia completa.</p>
+<div class="simple"><b>Analogía:</b> una central de monitoreo que une los reportes de todos los guardias y cámaras.</div>
+<p>XDR no reemplaza al EDR: lo usa como una de sus fuentes principales.</p>`,
+`<h2>SIEM y SOAR completan el centro de operaciones</h2>
+<table><tr><th></th><th>Qué mira</th><th>Para qué sirve</th></tr>
+<tr><th>EDR</th><td>Equipos y servidores</td><td>Detectar, investigar y contener en el equipo</td></tr>
+<tr><th>XDR</th><td>Varias capas integradas</td><td>Correlacionar y responder entre capas</td></tr>
+<tr><th>SIEM</th><td>Registros de muchas fuentes</td><td>Recolectar, conservar, buscar y alertar; apoya auditorías</td></tr>
+<tr><th>SOAR</th><td>Incidentes y herramientas</td><td>Automatizar pasos de respuesta con playbooks</td></tr></table>
+<p>No es una escalera obligatoria: SIEM existía antes que XDR. La tendencia es integrarlos en una misma plataforma, y las fronteras cambian según el fabricante.</p>`
+    ][S.paso];
+  }
+};
+
+/* ---------- Capitulo 2: EDR por dentro ---------- */
+const edr={
+  nombre:"EDR por dentro", pasos:6,
+  escena(){
+    const p=S.paso, r=S.resp;
+    const fases=["Observar","Registrar","Detectar","Correlacionar","Alertar","Responder"];
+    fases.forEach((f,i)=>{caja(25+i*160,14,148,34,i===p?"on":"",svg,17);
+      texto(99+i*160,36,(i+1)+". "+f,{size:14,bold:i===p,cls:i>p?"muted":""})});
+    /* equipo */
+    const marco=caja(25,72,430,492,r.aislar?"av":"on",svg,18); marco.style.cursor="pointer";
+    marco.addEventListener("click",()=>mostrarFicha("pc"));
+    texto(45,100,"PC-ANA: árbol de procesos",{anchor:"start",size:16,bold:true});
+    const proc=(x,y,w,t,s,cls,vis)=>{ if(!vis) return; const g=el("g",{class:"aparece"});
+      caja(x,y,w,48,cls,g,8); texto(x+12,y+21,t,{anchor:"start",size:14.5,bold:true},g);
+      texto(x+12,y+39,s,{anchor:"start",size:12,cls:"muted"},g);};
+    const rama=(x,y1,y2,vis)=>{if(vis) el("path",{d:`M${x} ${y1}V${y2}h22`,fill:"none",stroke:"#a9bfe0","stroke-width":1.5})};
+    proc(45,115,250,"explorer.exe","Escritorio de Windows","on",true);
+    rama(65,163,198,true);
+    proc(87,174,250,"outlook.exe","Cliente de correo","on",true);
+    rama(107,222,257,p>=1);
+    proc(129,233,270,"winword.exe",r.archivo?"factura.docm en cuarentena":"Abre factura.docm",r.archivo?"av":(p>=1?"on":""),p>=1);
+    rama(149,281,316,p>=2);
+    proc(171,292,262,"powershell.exe",r.proceso?"Proceso detenido":"Comando ofuscado",r.proceso?"av":"mal",p>=2);
+    rama(191,340,375,p>=3);
+    proc(213,351,222,"Acceso a lsass.exe",r.proceso?"Interrumpido":"Intento de robar claves","mal",p>=3);
+    if(p>=3) el("path",{d:"M191 340V434h22",fill:"none",stroke:"#a9bfe0","stroke-width":1.5});
+    proc(213,410,222,"Conexión externa",(r.proceso||r.aislar)?"Cortada":"203.0.113.45:443","mal",p>=3);
+    /* flujos */
+    linea("M320 515 C490 515 450 175 590 175", "flujo");
+    if(p>=4) linea("M700 215 C740 260 820 270 830 315","flujo");
+    const ordenes=r.proceso||r.archivo||r.aislar;
+    if(ordenes) linea("M780 430 C690 535 480 570 322 532","flujo orden");
+    nodo(280,522,"escudo","Agente EDR",{clase:"visto",ficha:"agente",escala:.62});
+    texto(485,485,"Telemetría",{size:14,cls:"muted",anchor:"start"});
+    nodo(665,170,"nucleo","Análisis",{clase:p>=2?"visto":"",ficha:"analisis",sub:"normalmente en la nube"});
+    [["Indicadores conocidos",p>=3],["Comportamiento",p>=2],["Aprendizaje automático",p>=3]].forEach(([t,on],i)=>{
+      caja(765,105+i*46,215,36,on?"on":"",svg,18); texto(872,128+i*46,t,{size:13.5,cls:on?"":"muted"})});
+    nodo(830,365,"consola","Consola",{clase:p>=4?"visto":"",ficha:"consola"});
+    if(p>=4){const g=el("g",{class:"aparece"}); caja(715,458,265,84,ordenes?"av":"mal",g);
+      texto(730,481,"Alerta de severidad alta",{anchor:"start",size:14.5,bold:true},g);
+      texto(730,503,"Word inició PowerShell, que",{anchor:"start",size:13},g);
+      texto(730,521,"buscó credenciales en PC-ANA",{anchor:"start",size:13},g);}
+    if(r.aislar){texto(240,592,"Equipo aislado: solo conserva el canal con el servicio EDR",{size:15,bold:true,fill:"#ffb84d"})}
+  },
+  panel(){
+    const r=S.resp;
+    const base=[
+`<h2>El agente observa la actividad normal</h2><p>El sensor corre dentro del equipo y registra comportamientos: qué proceso inicia a cuál, qué archivos cambian y a dónde se conecta.</p>
+<div class="simple"><b>En palabras simples:</b> es como una cámara que anota quién hace qué, incluso cuando todo está tranquilo.</div>`,
+`<h2>Se abre un adjunto</h2><p>Ana abre <b>factura.docm</b> desde su correo. El agente registra que <b>outlook.exe</b> inició <b>winword.exe</b> y envía esa telemetría.</p>
+<div class="estado">Por sí solo, abrir un documento es normal. Todavía no hay alerta.</div>`,
+`<h2>Un comportamiento extraño</h2><p>Word inicia <b>PowerShell</b> con un comando ofuscado. Cada programa es legítimo; lo sospechoso es la relación entre ellos.</p>
+<div class="estado alerta">La detección por comportamiento se activa aunque el archivo no coincida con ningún virus conocido. Técnicas: T1204.002 y T1059.001.</div>`,
+`<h2>Las piezas se relacionan</h2><p>El mismo árbol de procesos intenta leer credenciales de <b>lsass.exe</b> y se conecta a una dirección externa. El análisis une estas pistas.</p>
+<div class="estado mal">Cadena de alto riesgo. Técnica de robo de credenciales: T1003.001.</div>`,
+`<h2>La alerta llega a una persona</h2><p>La consola muestra la alerta con su severidad, el equipo afectado y la línea de tiempo. El analista confirma si es un ataque real o un falso positivo.</p>
+<div class="simple"><b>En palabras simples:</b> el sistema avisa y entrega la evidencia; alguien debe revisar y decidir.</div>`,
+`<h2>Responde tú</h2><p>Elige acciones y observa cómo la orden viaja de la consola al agente. Muchos productos también pueden ejecutar algunas automáticamente.</p>
+<div class="fila">
+<button data-r="proceso" aria-pressed="${!!r.proceso}">Detener proceso</button>
+<button data-r="archivo" aria-pressed="${!!r.archivo}">Poner archivo en cuarentena</button>
+<button data-r="aislar" aria-pressed="${!!r.aislar}">Aislar equipo</button></div>
+${r.proceso&&r.archivo&&r.aislar
+ ?'<div class="estado">Contenido en este equipo. Falta investigar: si las credenciales salieron, aislar la PC no impide que se usen en otro lugar. Eso lleva al capítulo XDR.</div>'
+ :`<div class="estado alerta">${[!r.proceso&&"el proceso sigue activo",!r.archivo&&"el archivo sigue disponible",!r.aislar&&"el equipo sigue conectado a la red"].filter(Boolean).join("; ").replace(/^./,m=>m.toUpperCase())}.</div>`}`
+    ];
+    return base[S.paso];
+  }
+};
+
+/* ---------- Capitulo 3: XDR en accion ---------- */
+const ATAQUE=[
+ {n:["correo"],corto:"Phishing",t:"Llega un correo de phishing",d:"Ana recibe un correo con el adjunto factura.docm. Técnica T1566.001."},
+ {n:["pc"],corto:"Ejecución",t:"El adjunto ejecuta PowerShell",d:"En PC-ANA, Word inicia PowerShell. Técnicas T1204.002 y T1059.001."},
+ {n:["pc"],corto:"Credenciales",t:"Roban la credencial",d:"El proceso intenta leer la memoria de lsass.exe. Técnica T1003.001."},
+ {n:["identidad"],corto:"Cuenta robada",t:"Inicio de sesión inusual",d:"La cuenta ana.torres ingresa desde 203.0.113.45, un origen nunca visto. Técnica T1078."},
+ {n:["servidor","red"],corto:"Movimiento",t:"Salto a otro equipo",d:"Con la cuenta de Ana y desde su acceso remoto, el atacante abre una sesión hacia SRV-ARCHIVOS. Técnica T1021.001."},
+ {n:["nube"],corto:"Robo de datos",t:"Descarga masiva en la nube",d:"Desde 203.0.113.45 se descargan cientos de archivos. Técnica T1530."}
+];
+const CLAVE={correo:"factura.docm",pc:"equipo PC-ANA",identidad:"cuenta ana.torres",servidor:"cuenta ana.torres",red:"IP 203.0.113.45",nube:"IP 203.0.113.45"};
+/* La cadena se corta con XDR, o con EDR si se actua antes del robo de la credencial (paso 3) */
+function cortado(){return S.cont!==null&&(S.modo==="xdr"||S.cont<2)}
+function estadoXDR(){
+  /* pasos ocurridos (1..6); con XDR la contencion detiene la cadena */
+  const hechos=S.paso+1;
+  const tope=cortado()?Math.min(hechos,S.cont+1):hechos;
+  const ocurridos=ATAQUE.slice(0,tope);
+  const ve=k=>S.modo==="xdr"||k==="pc"||k==="servidor";
+  const visibles=ocurridos.filter(a=>a.n.some(ve)).length;
+  return {hechos,tope,ocurridos,ve,visibles};
+}
+function aisladoEDR(k){ /* EDR solo contiene equipos que ya habian alertado */
+  if(S.cont===null) return false;
+  return (k==="pc"&&S.cont>=1)||(k==="servidor"&&S.cont>=4);
+}
+const xdr={
+  nombre:"XDR en acción", pasos:6,
+  escena(){
+    const x=S.modo==="xdr", {tope,ocurridos,ve,visibles}=estadoXDR(), c=[500,285];
+    const tocados=new Set(ocurridos.flatMap(a=>a.n)), etiquetas=[];
+    for(const k in POS){
+      const [px,py]=POS[k];
+      if(ve(k)){
+        const d=`M${px} ${py-10} L${c[0]} ${c[1]-10}`;
+        if(tocados.has(k)){linea(d);
+          etiquetas.push(k==="red"?[k,600,396]:k==="identidad"?[k,500,198]:[k,px+(c[0]-px)*.48,py-10+(c[1]-py)*.48]);
+        } else linea(d,"flujo gris");
+      }
+    }
+    const camino=["correo","pc","identidad","servidor","nube"];
+    const curvas={"correo-pc":"M105 175 Q45 285 105 400","pc-identidad":"M215 375 Q250 190 435 105",
+      "identidad-servidor":"M565 105 Q750 190 785 375","servidor-nube":"M895 400 Q955 285 895 175"};
+    for(let i=1;i<camino.length;i++){
+      if(tocados.has(camino[i])) linea(curvas[camino[i-1]+"-"+camino[i]],"ruta");
+    }
+    etiquetas.forEach(([k,mx,my])=>{const w=CLAVE[k].length*7+16;
+      caja(mx-w/2,my-12,w,23,"on",svg,11); texto(mx,my+4,CLAVE[k],{size:12.5})});
+    const actual=cortado()?[]:ATAQUE[S.paso].n;
+    for(const k in POS){
+      let cl="";
+      if(!ve(k)) cl="ciego"; else if(tocados.has(k)) cl="visto";
+      if(tocados.has(k)&&(actual.includes(k)||!ve(k))) cl+=" ataque";
+      const cont=S.cont!==null&&(x?tocados.has(k):aisladoEDR(k));
+      if(cont) cl=(cl.replace("ataque",""))+" contenido";
+      nodo(...POS[k],k,NOMBRES[k],{clase:cl,sub:cont?"contenido":(!ve(k)?"fuera del EDR":"")});
+    }
+    nodo(...c,x?"nucleo":"consola",x?"Incidente XDR":"Consola EDR",{clase:visibles?"visto":"",ficha:x?"xdr":"edr",escala:1.12,
+      sub:x?`${visibles} ${visibles===1?"señal unida":"señales unidas"}`:`ve ${visibles} de ${tope} pasos`});
+    ATAQUE.forEach((a,i)=>{
+      const oc=i<tope, v=oc&&a.n.some(ve), bloq=cortado()&&i>S.cont;
+      caja(14+i*164,568,152,44,!oc?(bloq?"av":""):(v?"on":"mal"),svg,8);
+      texto(90+i*164,586,(i+1)+". "+a.corto,{size:13,bold:oc,cls:oc||bloq?"":"muted"});
+      texto(90+i*164,603,oc?(v?"detectado":"sin visibilidad"):(bloq?"bloqueado":"pendiente"),{size:11.5,cls:"muted"});
+    });
+  },
+  panel(){
+    const x=S.modo==="xdr", a=ATAQUE[S.paso], e=estadoXDR();
+    const bloqueado=cortado()&&S.paso>S.cont;
+    const puede=S.cont===null&&(x||S.paso>=1);
+    let estado;
+    if(bloqueado) estado=`<div class="estado alerta"><b>Paso bloqueado.</b> Contuviste el ataque en el paso ${S.cont+1}, así que en este modelo esta acción ya no ocurre.</div>`;
+    else if(a.n.some(e.ve)) estado=`<div class="estado"><b>${x?"XDR":"EDR"} lo detecta.</b> ${x?`La señal se une al incidente porque comparte un dato: ${CLAVE[a.n[0]]}.`:"La alerta aparece con detalle del equipo, sin el contexto del correo, la cuenta ni la nube."}</div>`;
+    else estado=`<div class="estado mal"><b>El EDR no lo ve.</b> Este paso ocurre fuera de los equipos con agente. Haría falta otra herramienta y alguien que relacione los avisos.</div>`;
+    let resultado="";
+    if(S.cont!==null) resultado=x
+     ?`<p><b>Contención coordinada</b> sobre lo afectado:</p><ul>${["Retirar el correo de los buzones","Aislar PC-ANA","Aislar PC-ANA y poner el adjunto en cuarentena","Revocar sesiones y deshabilitar ana.torres","Aislar SRV-ARCHIVOS y bloquear la conexión","Bloquear la sesión en la nube y la IP"].filter((_,i)=>i!==1&&i<=S.cont||i===1&&S.cont===1).map(t=>`<li>${t}</li>`).join("")}</ul>`
+     :cortado()
+     ?`<div class="estado">Actuaste antes del robo de la credencial: aislar PC-ANA corta la cadena en este modelo. El correo sigue en el buzón y podría afectar a otra persona.</div>`
+     :`<div class="estado mal">Aislaste lo que tenía alerta en ese momento, pero la cuenta robada sigue activa y la nube queda sin protección desde esta herramienta. Avanza para comprobarlo.</div>`;
+    return `<h2>${S.paso+1}. ${a.t}</h2>
+<div class="fila" role="group" aria-label="Herramienta de observación">
+<button data-m="edr" aria-pressed="${!x}">Ver solo con EDR</button>
+<button data-m="xdr" aria-pressed="${x}">Ver con XDR</button></div>
+<p>${a.d}</p>${estado}
+<div class="fila"><button class="peligro" data-a="contener" ${puede?"":"disabled"}>${x?"Contener ataque":"Aislar equipos afectados"}</button>
+<button data-a="reiniciar">Reiniciar ataque</button></div>${resultado}
+<div class="simple"><b>La idea clave:</b> correlacionar es unir señales que comparten una cuenta, un equipo, un archivo o una IP, para contar una sola historia.</div>
+<p style="font-size:12.5px;color:var(--suave)">Escenario ficticio. La cobertura real depende de qué fuentes estén integradas.</p>`;
+  }
+};
+
+/* ---------- Capitulo 4: SIEM y SOAR ---------- */
+const siem={
+  nombre:"SIEM y SOAR", pasos:6,
+  escena(){
+    const p=S.paso, f=[["nucleo","XDR","xdr",95],["red","Firewall","red",225],["identidad","VPN","identidad",355],["nube","Aplicaciones","nube",485]];
+    f.forEach(([ic,n,fi,y])=>{linea(`M135 ${y-12} C220 ${y-12} 220 270 305 270`, p<=1?"flujo":"flujo gris"); nodo(100,y,ic,n,{clase:p<=1?"visto":"",ficha:fi,escala:.8})});
+    nodo(365,285,"datos","SIEM",{clase:p>=0&&p<=2?"visto":"",ficha:"siem",escala:1.25,sub:["recolecta","normaliza","correlaciona","conserva","conserva","registra todo"][p]});
+    if(p===1){["usuario","equipo","IP","hora"].forEach((t,i)=>{caja(280+i*48-8,105,44,30,"on",svg,8);texto(280+i*48+14,125,t,{size:11.5})});
+      texto(365,90,"Campos con el mismo formato",{size:13,cls:"muted"})}
+    if(p>=2){const g=el("g",{class:"aparece"});caja(265,430,200,70,"mal",g);
+      texto(365,456,"Incidente",{size:16,bold:true},g);texto(365,479,"cuenta ana.torres en riesgo",{size:12.5},g);
+      linea("M465 465 C540 465 520 285 610 285","flujo")}
+    nodo(660,300,"consola","SOAR",{clase:p>=3?"visto":"",ficha:"soar",escala:1.1,sub:"playbook"});
+    const tareas=[["Enriquecer la IP",p>=3?"on":"","automático"],["Abrir un ticket",p>=3?"on":"","automático"],
+      ["Deshabilitar la cuenta",p<4?"":(S.aprob===true?"on":S.aprob===false?"mal":"av"),p<4?"requiere aprobación":(S.aprob===true?"aprobado por una persona":S.aprob===false?"rechazado, se escala":"esperando a una persona")],
+      ["Notificar y documentar",p>=5?"on":"",p>=5?"registrado":"pendiente"]];
+    tareas.forEach(([t,c,s],i)=>{const y=105+i*105; if(p>=3) linea(`M725 ${285} C755 285 740 ${y+32} 770 ${y+32}`,c==="on"?"flujo":c==="av"?"flujo orden":"flujo gris",svg,c!=="");
+      caja(770,y,215,64,c);texto(877,y+27,t,{size:14.5,bold:true});texto(877,y+48,s,{size:12,cls:"muted"})});
+    texto(500,590,"Registros, correlación, incidente, playbook, decisión humana y evidencia",{size:15,cls:"muted"});
+  },
+  panel(){
+    const a=S.aprob;
+    return [
+`<h2>El SIEM recolecta registros</h2><p>Recibe eventos de muchas fuentes: XDR, firewall, VPN, aplicaciones y otras.</p><div class="simple"><b>Analogía:</b> el archivo central donde llegan las bitácoras de todo el edificio.</div>`,
+`<h2>Normaliza los datos</h2><p>Cada fuente escribe distinto. El SIEM lleva los campos a un formato común para poder buscarlos y compararlos.</p>`,
+`<h2>Correlaciona y crea un incidente</h2><p>Una regla relaciona eventos, por ejemplo: acceso por VPN desde un origen nuevo y descarga masiva con la misma cuenta.</p>`,
+`<h2>SOAR inicia un playbook</h2><p>Un playbook es una receta de respuesta. Las tareas de bajo riesgo, como consultar la reputación de una IP o abrir un ticket, se automatizan.</p>`,
+`<h2>Una persona decide</h2><p>Deshabilitar una cuenta afecta el trabajo de alguien. En este diseño, esa acción exige aprobación.</p>
+<div class="fila"><button class="principal" data-ap="1" aria-pressed="${a===true}">Aprobar</button><button data-ap="0" aria-pressed="${a===false}">Rechazar</button></div>
+<div class="estado ${a===null?"alerta":a?"":"mal"}">${a===null?"El playbook está en pausa.":a?"Cuenta deshabilitada. Queda constancia de quién aprobó.":"La cuenta sigue activa. El caso se escala para revisión; el riesgo permanece."}</div>
+<div class="simple"><b>Supervisión humana:</b> automatizar no elimina la responsabilidad de revisar decisiones con impacto sobre las personas.</div>`,
+`<h2>Todo queda documentado</h2><p>El caso conserva eventos, acciones, responsables y tiempos. Esa evidencia sirve para auditar y para mejorar las reglas.</p>
+${a===null?'<div class="estado alerta">Aún falta la decisión sobre la cuenta. Vuelve al paso 5.</div>':`<div class="estado">Decisión registrada: ${a?"cuenta deshabilitada":"acción rechazada y escalada"}.</div>`}
+<p>EDR y XDR generan señales de calidad; SIEM aporta amplitud y retención; SOAR coordina la respuesta.</p>`
+    ][S.paso];
+  }
+};
+
+/* ---------- Capitulo 5: reto ---------- */
+const PREG=[
+ {p:"¿Qué componente observa los procesos dentro de una laptop?",o:["El agente EDR","El buzón de correo","El playbook SOAR"],c:0,e:"El agente es el sensor que corre en el endpoint."},
+ {p:"Word inicia PowerShell. ¿Por qué es sospechoso?",o:["PowerShell es siempre un virus","La relación entre ambos procesos es inusual","Word no puede ejecutarse en una laptop"],c:1,e:"Se analiza el comportamiento: dos programas legítimos usados de forma anómala."},
+ {p:"¿Qué aporta XDR frente a EDR?",o:["Sustituye todos los agentes","Relaciona señales de varias capas","Elimina la necesidad de analistas"],c:1,e:"Amplía la visibilidad y la correlación; el EDR sigue siendo una fuente."},
+ {p:"Aislaste la laptop, pero la contraseña ya fue robada. ¿Qué falta?",o:["Nada, el ataque terminó","Apagar el monitor","Revocar sesiones y proteger la cuenta"],c:2,e:"La identidad comprometida puede usarse desde otro lugar."},
+ {p:"¿Para qué sirve un playbook SOAR?",o:["Para coordinar y automatizar pasos de respuesta","Para reemplazar el firewall","Para guardar contraseñas"],c:0,e:"Es una receta de respuesta que puede incluir aprobaciones humanas."}
+];
+const reto={
+  nombre:"Reto", pasos:PREG.length,
+  escena(){
+    const mapa=[["pc"],["pc"],["nucleo"],["identidad"],["consola"]][S.paso][0];
+    nodo(500,260,mapa,["Agente y equipo","Procesos","XDR","Cuenta","SOAR"][S.paso],{clase:S.elegida===null?"":(S.elegida===PREG[S.paso].c?"visto":"ataque"),
+      ficha:["agente","pc","xdr","identidad","soar"][S.paso],escala:2});
+    texto(500,80,`Pregunta ${S.paso+1} de ${PREG.length}`,{size:24,bold:true});
+    texto(500,500,`Aciertos: ${S.pts}`,{size:22,bold:true});
+  },
+  panel(){
+    const q=PREG[S.paso], r=S.elegida;
+    return `<h2>${q.p}</h2>${q.o.map((o,i)=>`<button class="opcion ${r!==null&&i===q.c?"ok":r===i?"no":""}" data-q="${i}" ${r!==null?"disabled":""}>${o}${r!==null&&i===q.c?" (correcta)":r===i?" (tu respuesta)":""}</button>`).join("")}
+${r===null?"<p>Elige una respuesta.</p>":`<div class="estado ${r===q.c?"":"mal"}"><b>${r===q.c?"Correcto.":"No es esa."}</b> ${q.e}</div>`}
+${r!==null&&S.paso===PREG.length-1?`<div class="simple"><b>Resultado: ${S.pts} de ${PREG.length}.</b></div><button data-a="otra">Repetir el reto</button>`:""}`;
+  }
+};
+
+const CAPS=[panorama,edr,xdr,siem,reto];
+
+/* ---------- render y controles ---------- */
+function dibujar(){
+  const c=CAPS[S.cap], foco=document.activeElement;
+  const sel=foco&&panel.contains(foco)?[...foco.attributes].find(a=>a.name.startsWith("data-")):null;
+  svg.replaceChildren(); c.escena();
+  $("pista").hidden=S.cap!==0;
+  panel.innerHTML=c.panel();
+  if(sel){const b=panel.querySelector(`[${sel.name}="${sel.value}"]`); if(b&&!b.disabled) b.focus({preventScroll:true})}
+  [...$("tabs").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===S.cap));
+  const pts=$("puntos"); pts.replaceChildren();
+  for(let i=0;i<c.pasos;i++){const b=document.createElement("button");b.textContent=i+1;b.setAttribute("aria-label","Ir al paso "+(i+1));
+    b.setAttribute("aria-pressed",i===S.paso);b.disabled=S.cap===4&&i!==S.paso;b.onclick=()=>{parar();ir(i)};pts.appendChild(b)}
+  $("btnPrev").disabled=S.paso===0||S.cap===4;
+  $("btnNext").disabled=S.paso===c.pasos-1||(S.cap===4&&S.elegida===null);
+  $("btnPlay").disabled=S.cap===4;
+}
+function ir(i){S.paso=Math.max(0,Math.min(CAPS[S.cap].pasos-1,i));S.elegida=null;
+  if(S.cap===2&&S.cont!==null&&S.paso<S.cont) S.cont=null;
+  if(S.cap===1&&S.paso<5) S.resp={};
+  $("ficha").style.display="none";panel.scrollTop=0;dibujar()}
+function capitulo(i){parar();S.cap=i;S.resp={};S.cont=null;S.aprob=null;S.q=0;S.pts=0;ir(0)}
+function parar(){clearInterval(S.play);S.play=null;$("btnPlay").textContent="Reproducir"}
+function reproducir(){
+  if(S.play) return parar();
+  if(S.paso===CAPS[S.cap].pasos-1) ir(0);
+  $("btnPlay").textContent="Pausar";
+  S.play=setInterval(()=>{
+    /* se detiene cuando el paso pide una decision */
+    if(S.paso>=CAPS[S.cap].pasos-1) return parar();
+    ir(S.paso+1);
+    if(S.paso===CAPS[S.cap].pasos-1||(S.cap===3&&S.paso===4&&S.aprob===null)) parar();
+  },5500);
+}
+CAPS.forEach((c,i)=>{const b=document.createElement("button");b.textContent=c.nombre;b.onclick=()=>capitulo(i);$("tabs").appendChild(b)});
+panel.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b||b.disabled) return; parar();
+  const d=b.dataset;
+  if(d.r) S.resp[d.r]=!S.resp[d.r];
+  if(d.m){S.modo=d.m;S.cont=null}
+  if(d.a==="contener") S.cont=S.paso;
+  if(d.a==="reiniciar"){S.cont=null;return ir(0)}
+  if(d.a==="otra") return capitulo(4);
+  if(d.ap!==undefined) S.aprob=d.ap==="1";
+  if(d.q!==undefined){S.elegida=+d.q;if(S.elegida===PREG[S.paso].c) S.pts++}
+  dibujar();
+});
+$("btnPrev").onclick=()=>{parar();ir(S.paso-1)};
+$("btnNext").onclick=()=>{parar();ir(S.paso+1)};
+$("btnPlay").onclick=reproducir;
+document.addEventListener("keydown",e=>{
+  if($("dlg").open||S.cap===4) return;
+  if(e.key==="ArrowRight"){parar();ir(S.paso+1)}
+  if(e.key==="ArrowLeft"){parar();ir(S.paso-1)}
+  if(e.key==="Escape") $("ficha").style.display="none";
+});
+
+/* ---------- vista 3D: inclinar, mover y acercar ---------- */
+const V={rx:0,ry:0,z:1,x:0,y:0};
+function vista(){holo.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z}) rotateX(${V.rx}deg) rotateY(${V.ry}deg)`}
+const lim=(v,m)=>Math.max(-m,Math.min(m,v));
+let ar=null;
+escenario.addEventListener("pointerdown",e=>{if(e.target.closest("#ficha")) return; ar={x:e.clientX,y:e.clientY,base:{...V},activo:false,id:e.pointerId}});
+escenario.addEventListener("pointermove",e=>{
+  if(!ar||e.pointerId!==ar.id) return;
+  const dx=e.clientX-ar.x, dy=e.clientY-ar.y;
+  if(!ar.activo&&Math.hypot(dx,dy)<7) return;
+  if(!ar.activo){ar.activo=true;escenario.setPointerCapture(e.pointerId);escenario.classList.add("arrastrando")}
+  if(V.z>1.05){V.x=lim(ar.base.x+dx,escenario.clientWidth*(V.z-1)/1.5);V.y=lim(ar.base.y+dy,escenario.clientHeight*(V.z-1)/1.5)}
+  else{V.ry=lim(ar.base.ry+dx/12,24);V.rx=lim(ar.base.rx-dy/12,20)}
+  vista();
+});
+["pointerup","pointercancel"].forEach(t=>escenario.addEventListener(t,()=>{ar=null;escenario.classList.remove("arrastrando")}));
+$("btnMas").onclick=()=>{V.z=Math.min(2.4,V.z+.25);vista()};
+$("btnMenos").onclick=()=>{V.z=Math.max(.75,V.z-.25);if(V.z<=1.05){V.x=V.y=0}vista()};
+$("btnCentro").onclick=()=>{Object.assign(V,{rx:0,ry:0,z:1,x:0,y:0});vista()};
+
+/* ---------- realidad aumentada con camara ---------- */
+let flujoCam=null, avisoT=null, beta0=null;
+function aviso(t){const a=$("aviso");a.textContent=t;a.style.display="block";clearTimeout(avisoT);avisoT=setTimeout(()=>a.style.display="none",9000)}
+function girar(e){ /* en moviles el holograma acompana la inclinacion del equipo */
+  if(!flujoCam||ar||e.gamma===null||V.z>1.05) return;
+  if(beta0===null) beta0=e.beta;
+  V.ry=lim(e.gamma/3,16);V.rx=lim((beta0-e.beta)/4,12);vista();
+}
+function apagarCam(){
+  if(flujoCam) flujoCam.getTracks().forEach(t=>t.stop());
+  flujoCam=null;beta0=null;$("camara").srcObject=null;escenario.classList.remove("ra");
+  removeEventListener("deviceorientation",girar);
+  $("btnCam").textContent="Activar cámara (RA)";$("btnCam").setAttribute("aria-pressed","false");
+}
+$("btnCam").onclick=async()=>{
+  if(flujoCam) return apagarCam();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
+    return aviso("Este navegador no permite usar la cámara aquí. Abre el archivo en Chrome o Edge, o publícalo con HTTPS.");
+  $("btnCam").disabled=true;
+  try{
+    if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function"){
+      try{await DeviceOrientationEvent.requestPermission()}catch(_){}
+    }
+    flujoCam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+    $("camara").srcObject=flujoCam;escenario.classList.add("ra");
+    addEventListener("deviceorientation",girar);
+    $("btnCam").textContent="Apagar cámara";$("btnCam").setAttribute("aria-pressed","true");
+  }catch(err){
+    apagarCam();
+    aviso("No se pudo abrir la cámara. Revisa que haya una conectada y que el navegador tenga permiso. La animación funciona igual sin ella.");
+  }finally{$("btnCam").disabled=false}
+};
+$("btnFull").onclick=()=>{
+  if(document.fullscreenElement) document.exitFullscreen();
+  else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>aviso("No se pudo activar la pantalla completa."));
+  else aviso("Este dispositivo no admite pantalla completa desde la página.");
+};
+$("btnFuentes").onclick=()=>$("dlg").showModal();
+
+dibujar();
+</script>
+</body>
+</html>
